@@ -1,4 +1,4 @@
-name: Build ESP32 Firmware
+name: Build ESP32 Firmware with PlatformIO
 
 on:
   push:
@@ -12,24 +12,28 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Install Arduino CLI
-        run: |
-          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR=/usr/local/bin VERSION=1.1.1 sh
-          arduino-cli version
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
 
-      - name: Configure ESP32 board package
-        run: |
-          arduino-cli config init
-          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
-          arduino-cli core update-index
-          arduino-cli core install esp32:esp32
+      - name: Install PlatformIO
+        run: pip install --upgrade platformio
 
-      - name: Compile sketch
+      - name: Prepare source file
         run: |
-          arduino-cli compile --fqbn esp32:esp32:esp32 --output-dir ./build MR80X_Hotspot_ESP32.ino
+          mkdir -p src
+          if [ -f "MR80X_Hotspot_ESP32.ino" ]; then
+            cp "MR80X_Hotspot_ESP32.ino" "src/main.cpp"
+          elif [ -f "MR80X_Hotspot_ESP32.ino (1).txt" ]; then
+            cp "MR80X_Hotspot_ESP32.ino (1).txt" "src/main.cpp"
+          fi
+
+      - name: Compile firmware
+        run: pio run
 
       - name: Upload firmware artifact
         uses: actions/upload-artifact@v4
         with:
           name: esp32-hotspot-firmware
-          path: ./build/*.bin
+          path: .pio/build/esp32dev/*.bin
